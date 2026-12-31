@@ -41,6 +41,8 @@ services:
       - DB_TRUST_CERT=true
       - AZURE_AD_TENANT_ID=${AZURE_AD_TENANT_ID}
       - AZURE_AD_CLIENT_ID=${AZURE_AD_CLIENT_ID}
+    volumes:
+      - backend-data:/app/data
     depends_on:
       sqlserver:
         condition: service_healthy
@@ -66,3 +68,4 @@ services:
 
 volumes:
   sqldata:
+  backend-data:

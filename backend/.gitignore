@@ -37,3 +37,6 @@ coverage/
 *.d.ts
 *.js.map
 !src/**/*.js
+
+# Admin-managed DB connection profiles (encrypted passwords + local key)
+data/

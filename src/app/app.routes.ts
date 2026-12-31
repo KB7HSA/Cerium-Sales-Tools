@@ -113,6 +113,7 @@ import { CiscoRenewalsSummaryComponent } from './pages/cisco-renewals/cisco-rene
 import { RenewalStatusAdminComponent } from './pages/admin/renewal-status-admin.component';
 import { RenewalsAdminComponent } from './pages/admin/renewals-admin.component';
 import { SystemStatusComponent } from './pages/admin/system-status.component';
+import { ConnectionSettingsComponent } from './pages/admin/connection-settings.component';
 import { AuthCallbackComponent } from './pages/auth-pages/auth-callback/auth-callback.component';
 import { TDSynnexShipmentComponent } from './pages/vendor-quotes/tdsynnex-shipment.component';
 
@@ -487,6 +488,12 @@ export const routes: Routes = [
         component:SystemStatusComponent,
         canActivate: [superAdminGuard],
         title:'System Status | Cerium Sales Tools'
+      },
+      {
+        path:'admin/connections',
+        component:ConnectionSettingsComponent,
+        canActivate: [superAdminGuard],
+        title:'Connection Settings | Cerium Sales Tools'
       },
       {
         path:'blank',

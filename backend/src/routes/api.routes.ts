@@ -11,6 +11,7 @@ import {
   updateUserRoleSchema, updatePermissionsSchema,
   createBlueprintSchema, updateBlueprintSchema,
   createLaborSolutionSchema, updateLaborSolutionSchema,
+  connectionProfileSchema, connectionTestSchema,
 } from '../middleware/validation.middleware';
 import { CustomerService } from '../services/customer.service';
 import { QuoteService } from '../services/quote.service';
@@ -33,6 +34,7 @@ import { executeQuery } from '../config/database';
 import { SolutionBlueprintService } from '../services/solution-blueprint.service';
 import { LaborSolutionService } from '../services/labor-solution.service';
 import { TDSynnexService } from '../services/tdsynnex.service';
+import { ConnectionSettingsService } from '../services/connection-settings.service';
 
 const router = Router();
 
@@ -143,6 +145,7 @@ router.use(authMiddleware);
 
 // ===== SYSTEM STATUS (admin only) =====
 router.get('/system-status', requireRole('admin'), async (req: Request, res: Response) => {
+  const liveDb = ConnectionSettingsService.getLiveConnectionSummary();
   const status: {
     server: { status: string; uptime: number; environment: string; nodeVersion: string; timestamp: string };
     database: { status: string; server: string; database: string; latencyMs: number | null; error: string | null };
@@ -155,7 +158,7 @@ router.get('/system-status', requireRole('admin'), async (req: Request, res: Res
       nodeVersion: process.version,
       timestamp: new Date().toISOString(),
     },
-    database: { status: 'unknown', server: process.env.DB_HOST || '', database: process.env.DB_NAME || '', latencyMs: null, error: null },
+    database: { status: 'unknown', server: liveDb.server, database: liveDb.database, latencyMs: null, error: null },
     apis: [],
   };
 
@@ -208,6 +211,117 @@ router.get('/system-status', requireRole('admin'), async (req: Request, res: Res
 
   const overallOk = status.database.status === 'connected' && status.apis.every(a => a.status === 'ok');
   sendSuccess(res, status, overallOk ? 200 : 503, overallOk ? 'All systems operational' : 'Some systems have issues');
+});
+
+// ===== CONNECTION SETTINGS (admin only) =====
+// Database connection profiles + read-only Microsoft 365 / Azure AD configuration.
+
+router.get('/settings/connections', requireRole('admin'), async (req: Request, res: Response) => {
+  try {
+    const live = ConnectionSettingsService.getLiveConnectionSummary();
+    let liveStatus = 'disconnected';
+    let liveLatencyMs: number | null = null;
+    let liveError: string | null = null;
+    try {
+      const start = Date.now();
+      await executeQuery('SELECT 1 AS ok');
+      liveLatencyMs = Date.now() - start;
+      liveStatus = 'connected';
+    } catch (err: any) {
+      liveError = err.message || String(err);
+    }
+
+    sendSuccess(res, {
+      activeProfileId: ConnectionSettingsService.getActiveProfileId(),
+      live: { ...live, status: liveStatus, latencyMs: liveLatencyMs, error: liveError },
+      profiles: ConnectionSettingsService.listProfiles(),
+    }, 200, 'Connection settings retrieved');
+  } catch (error: any) {
+    sendError(res, 'Failed to retrieve connection settings', 500, error.message);
+  }
+});
+
+router.post('/settings/connections', requireRole('admin'), validateBody(connectionProfileSchema), async (req: Request, res: Response) => {
+  try {
+    const profile = ConnectionSettingsService.createProfile(req.body);
+    sendSuccess(res, profile, 201, 'Connection profile created');
+  } catch (error: any) {
+    sendError(res, 'Failed to create connection profile', 500, error.message);
+  }
+});
+
+router.put('/settings/connections/:id', requireRole('admin'), validateBody(connectionProfileSchema), async (req: Request, res: Response) => {
+  try {
+    const profile = await ConnectionSettingsService.updateProfile(req.params.id, req.body);
+    if (!profile) {
+      sendError(res, 'Connection profile not found', 404);
+      return;
+    }
+    sendSuccess(res, profile, 200, 'Connection profile updated');
+  } catch (error: any) {
+    sendError(res, error.message || 'Failed to update connection profile', 400);
+  }
+});
+
+router.delete('/settings/connections/:id', requireRole('admin'), async (req: Request, res: Response) => {
+  try {
+    const deleted = ConnectionSettingsService.deleteProfile(req.params.id);
+    if (!deleted) {
+      sendError(res, 'Connection profile not found', 404);
+      return;
+    }
+    sendSuccess(res, { id: req.params.id }, 200, 'Connection profile deleted');
+  } catch (error: any) {
+    sendError(res, error.message || 'Failed to delete connection profile', 400);
+  }
+});
+
+// Test an unsaved form payload (pass `id` to reuse a saved profile's password)
+router.post('/settings/connections/test', requireRole('admin'), validateBody(connectionTestSchema), async (req: Request, res: Response) => {
+  try {
+    const input = ConnectionSettingsService.resolveTestInput(req.body);
+    const result = await ConnectionSettingsService.testConnection(input);
+    sendSuccess(res, result, result.success ? 200 : 502, result.success ? 'Connection successful' : 'Connection failed');
+  } catch (error: any) {
+    sendError(res, 'Failed to test connection', 500, error.message);
+  }
+});
+
+router.post('/settings/connections/:id/test', requireRole('admin'), async (req: Request, res: Response) => {
+  try {
+    const profile = ConnectionSettingsService.getProfile(req.params.id);
+    if (!profile) {
+      sendError(res, 'Connection profile not found', 404);
+      return;
+    }
+    const result = await ConnectionSettingsService.testConnection(profile);
+    sendSuccess(res, result, result.success ? 200 : 502, result.success ? 'Connection successful' : 'Connection failed');
+  } catch (error: any) {
+    sendError(res, 'Failed to test connection', 500, error.message);
+  }
+});
+
+router.post('/settings/connections/:id/activate', requireRole('admin'), async (req: Request, res: Response) => {
+  try {
+    const result = await ConnectionSettingsService.activateProfile(req.params.id);
+    sendSuccess(res, result, 200, `Active connection switched to "${result.profile.name}"`);
+  } catch (error: any) {
+    sendError(res, error.message || 'Failed to activate connection profile', 400);
+  }
+});
+
+router.get('/settings/microsoft', requireRole('admin'), (req: Request, res: Response) => {
+  const tenantId = process.env.AZURE_AD_TENANT_ID || '';
+  const clientId = process.env.AZURE_AD_CLIENT_ID || '';
+  sendSuccess(res, {
+    tenantId,
+    clientId,
+    authority: tenantId ? `https://login.microsoftonline.com/${tenantId}` : '',
+    issuer: tenantId ? `https://login.microsoftonline.com/${tenantId}/v2.0` : '',
+    jwksUri: tenantId ? `https://login.microsoftonline.com/${tenantId}/discovery/v2.0/keys` : '',
+    corsOrigin: process.env.CORS_ORIGIN || '',
+    source: 'backend/.env',
+  }, 200, 'Microsoft 365 configuration retrieved');
 });
 
 // ===== DATABASE MIGRATIONS (temporary endpoint — admin only) =====
@@ -3095,6 +3209,8 @@ router.post('/menu-config/migrate', requireRole('admin'), async (req: Request, r
         ('admin-menu-admin', 'Menu Admin', 'admin', 1, 1, 12),
         ('admin-renewal-statuses', 'Renewal Statuses', 'admin', 1, 0, 13),
         ('admin-renewals-ai', 'Renewals AI Admin', 'admin', 1, 0, 14),
+        ('admin-system-status', 'System Status', 'admin', 1, 0, 15),
+        ('admin-connections', 'Connection Settings', 'admin', 1, 1, 16),
         ('cisco-renewals', 'Cisco Renewals', NULL, 1, 0, 8),
         ('cisco-renewals-summary', 'Renewals Summary', 'cisco-renewals', 1, 0, 0),
         ('cisco-renewals-hardware', 'Hardware Renewals', 'cisco-renewals', 1, 0, 1),
@@ -3115,6 +3231,8 @@ router.post('/menu-config/migrate', requireRole('admin'), async (req: Request, r
         { key: 'cisco-renewals-software', name: 'Software Renewals', parent: 'cisco-renewals', isProtected: 0, sort: 2 },
         { key: 'admin-sow-types', name: 'SOW Types', parent: 'admin', isProtected: 0, sort: 6 },
         { key: 'admin-renewals-ai', name: 'Renewals AI Admin', parent: 'admin', isProtected: 0, sort: 12 },
+        { key: 'admin-system-status', name: 'System Status', parent: 'admin', isProtected: 0, sort: 13 },
+        { key: 'admin-connections', name: 'Connection Settings', parent: 'admin', isProtected: 1, sort: 14 },
       ];
 
       for (const item of ensureItems) {

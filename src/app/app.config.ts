@@ -20,9 +20,22 @@ import { firstValueFrom } from 'rxjs';
 
 import { routes } from './app.routes';
 
-/** MSAL must be initialized before guards/interceptors use the instance. */
-function initializeMsal(msalService: MsalService) {
-  return () => firstValueFrom(msalService.initialize());
+/**
+ * MSAL must be initialized before guards/interceptors use the instance.
+ *
+ * MsalBroadcastService.inProgress$ starts at InteractionStatus.Startup and
+ * only moves to None on HANDLE_REDIRECT_END / LOGOUT_END / token events —
+ * INITIALIZE_END does not clear it. Since handleRedirectObservable() runs
+ * only on /auth-callback, a normal page load would otherwise leave inProgress$
+ * stuck at Startup and msAuthGuard (which waits for None) would never resolve,
+ * leaving guarded routes blank. Injecting MsalBroadcastService here also
+ * ensures it is constructed (and listening) before MSAL emits any events.
+ */
+function initializeMsal(msalService: MsalService, msalBroadcastService: MsalBroadcastService) {
+  return async () => {
+    await firstValueFrom(msalService.initialize());
+    msalBroadcastService.resetInProgressEvent();
+  };
 }
 
 export const appConfig: ApplicationConfig = {
@@ -33,7 +46,7 @@ export const appConfig: ApplicationConfig = {
     {
       provide: APP_INITIALIZER,
       useFactory: initializeMsal,
-      deps: [MsalService],
+      deps: [MsalService, MsalBroadcastService],
       multi: true,
     },
     {

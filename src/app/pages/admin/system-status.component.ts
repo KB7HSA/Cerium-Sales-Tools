@@ -1,11 +1,12 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterModule } from '@angular/router';
 import { SystemStatusService, SystemStatus, ApiProbe } from '../../shared/services/system-status.service';
 
 @Component({
   selector: 'app-system-status',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, RouterModule],
   templateUrl: './system-status.component.html',
 })
 export class SystemStatusComponent implements OnInit, OnDestroy {

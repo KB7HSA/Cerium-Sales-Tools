@@ -7,6 +7,7 @@ import rateLimit from 'express-rate-limit';
 
 import { serverConfig } from './config/server';
 import { getConnectionPool, closeConnectionPool } from './config/database';
+import { ConnectionSettingsService } from './services/connection-settings.service';
 import apiRoutes from './routes/api.routes';
 import { errorHandler, notFoundHandler, requestLogger } from './middleware/error.middleware';
 import { authMiddleware } from './middleware/auth.middleware';
@@ -70,6 +71,8 @@ app.use(requestLogger);
  */
 async function initializeDatabase() {
   try {
+    // Honor a connection profile previously activated from Admin → Connection Settings
+    ConnectionSettingsService.applyPersistedActiveProfile();
     await getConnectionPool();
     console.log('✅ Database pool initialized');
   } catch (error) {

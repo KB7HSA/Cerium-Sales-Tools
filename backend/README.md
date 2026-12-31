@@ -162,6 +162,35 @@ The backend uses the `mssql` npm package to connect to Azure SQL Server.
 - Maximum connections: 10
 - Connection timeout: 30 seconds
 
+### Connection Profiles (Admin → Connection Settings)
+
+Admins can save named SQL Server connection profiles and switch the live pool at
+runtime from **Admin → Connection Settings** (`/admin/connections`). The
+`DB_*` variables in `.env` always appear as the read-only **Environment** profile.
+
+- Profiles are stored in `backend/data/connections.json` (gitignored), **not** in
+  the database, so they remain available when the active database is down.
+- Passwords are encrypted at rest (AES-256-GCM). The key is derived from
+  `CONNECTION_SETTINGS_KEY` if set; otherwise a random key is generated once into
+  `backend/data/.connections.key`. Back up both files together, or set
+  `CONNECTION_SETTINGS_KEY` in production so the store survives redeploys.
+- Set `CONNECTION_SETTINGS_DIR` to relocate the data directory (e.g. a mounted volume in Docker).
+- Activating a profile tests it first; a failing profile never replaces a working pool.
+  The choice is persisted and re-applied on the next server start.
+
+Endpoints (all `admin` role):
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/settings/connections` | Live connection status + all profiles (passwords omitted) |
+| POST | `/api/settings/connections` | Create profile |
+| PUT | `/api/settings/connections/:id` | Update profile (blank password keeps the stored one) |
+| DELETE | `/api/settings/connections/:id` | Delete profile (not the active or env profile) |
+| POST | `/api/settings/connections/test` | Test an unsaved form payload |
+| POST | `/api/settings/connections/:id/test` | Test a saved profile |
+| POST | `/api/settings/connections/:id/activate` | Switch the live pool to this profile |
+| GET | `/api/settings/microsoft` | Read-only Azure AD config the backend validates tokens against |
+
 ## Services
 
 ### CustomerService

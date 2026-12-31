@@ -197,3 +197,22 @@ export const createLaborSolutionSchema = z.object({
 });
 
 export const updateLaborSolutionSchema = createLaborSolutionSchema.partial();
+
+// ===== CONNECTION SETTINGS SCHEMAS =====
+
+export const connectionProfileSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(100),
+  host: z.string().trim().min(1, 'Host is required').max(255),
+  port: z.number().int().min(1).max(65535).default(1433),
+  database: z.string().trim().min(1, 'Database is required').max(128),
+  user: z.string().trim().min(1, 'User is required').max(128),
+  password: z.string().max(512).optional(),
+  encrypt: z.boolean().default(true),
+  trustServerCertificate: z.boolean().default(false),
+  poolMin: z.number().int().min(0).max(100).default(2),
+  poolMax: z.number().int().min(1).max(500).default(10),
+});
+
+export const connectionTestSchema = connectionProfileSchema.extend({
+  id: z.string().max(64).optional(),
+});

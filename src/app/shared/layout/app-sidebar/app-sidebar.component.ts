@@ -138,6 +138,7 @@ export class AppSidebarComponent {
         { name: "Renewal Statuses", path: "/admin/renewal-statuses", pro: false, menuKey: "admin-renewal-statuses" },
         { name: "Renewals AI Admin", path: "/admin/renewals-ai", pro: false, menuKey: "admin-renewals-ai" },
         { name: "System Status", path: "/admin/system-status", pro: false, menuKey: "admin-system-status" },
+        { name: "Connection Settings", path: "/admin/connections", pro: false, menuKey: "admin-connections" },
       ],
     },
     {

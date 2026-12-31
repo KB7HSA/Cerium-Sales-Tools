@@ -1,31 +1,84 @@
 import sql from 'mssql';
 
 /**
- * SQL Server Connection Pool Configuration
- * Connects to Azure SQL Server via ceriumdemo.database.windows.net
+ * Connection parameters accepted from either environment variables or a
+ * saved connection profile (see services/connection-settings.service.ts).
  */
-export const sqlConfig = {
-  server: process.env.DB_HOST || '',
-  port: parseInt(process.env.DB_PORT || '1433', 10),
-  user: process.env.DB_USER || '',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || '',
-  options: {
-    encrypt: process.env.DB_ENCRYPT !== 'false',
-    trustServerCertificate: process.env.DB_TRUST_CERT === 'true', // Default false for production security
-    enableKeepAlive: true,
-    keepAliveInitialDelaySeconds: 30,
-    connectionTimeout: 60000, // Increased to 60 seconds
-    requestTimeout: 60000,
-  },
-  pool: {
-    min: parseInt(process.env.DB_POOL_MIN || '2', 10),
-    max: parseInt(process.env.DB_POOL_MAX || '10', 10),
-    idleTimeoutMillis: 30000,
-  },
+export interface SqlConnectionInput {
+  host: string;
+  port: number;
+  user: string;
+  password: string;
+  database: string;
+  encrypt: boolean;
+  trustServerCertificate: boolean;
+  poolMin: number;
+  poolMax: number;
+}
+
+export type SqlPoolConfig = Omit<sql.config, 'options'> & {
+  server: string;
+  options: sql.IOptions & Record<string, unknown>;
 };
 
+export function readEnvConnectionInput(): SqlConnectionInput {
+  return {
+    host: process.env.DB_HOST || '',
+    port: parseInt(process.env.DB_PORT || '1433', 10),
+    user: process.env.DB_USER || '',
+    password: process.env.DB_PASSWORD || '',
+    database: process.env.DB_NAME || '',
+    encrypt: process.env.DB_ENCRYPT !== 'false',
+    trustServerCertificate: process.env.DB_TRUST_CERT === 'true', // Default false for production security
+    poolMin: parseInt(process.env.DB_POOL_MIN || '2', 10),
+    poolMax: parseInt(process.env.DB_POOL_MAX || '10', 10),
+  };
+}
+
+export function buildSqlConfig(input: SqlConnectionInput): SqlPoolConfig {
+  return {
+    server: input.host,
+    port: input.port,
+    user: input.user,
+    password: input.password,
+    database: input.database,
+    options: {
+      encrypt: input.encrypt,
+      trustServerCertificate: input.trustServerCertificate,
+      enableKeepAlive: true,
+      keepAliveInitialDelaySeconds: 30,
+      connectionTimeout: 60000, // Increased to 60 seconds
+      requestTimeout: 60000,
+    },
+    pool: {
+      min: input.poolMin,
+      max: input.poolMax,
+      idleTimeoutMillis: 30000,
+    },
+  };
+}
+
+/**
+ * SQL Server Connection Pool Configuration from environment variables.
+ * This is the default; an admin may activate a saved profile at runtime.
+ */
+export const sqlConfig: SqlPoolConfig = buildSqlConfig(readEnvConnectionInput());
+
+let activeConfig: SqlPoolConfig = sqlConfig;
 let pool: sql.ConnectionPool | null = null;
+
+export function getActiveSqlConfig(): SqlPoolConfig {
+  return activeConfig;
+}
+
+/**
+ * Replace the connection config used by all subsequent queries.
+ * Closes the current pool so the next getConnectionPool() reconnects.
+ */
+export async function setActiveSqlConfig(config: SqlPoolConfig): Promise<void> {
+  activeConfig = config;
+  await closeConnectionPool();
+}
 
 /**
  * Initialize and return SQL Server connection pool.
@@ -45,7 +98,7 @@ export async function getConnectionPool(): Promise<sql.ConnectionPool> {
   }
 
   try {
-    pool = new sql.ConnectionPool(sqlConfig);
+    pool = new sql.ConnectionPool(activeConfig);
 
     pool.on('error', (err: Error) => {
       console.error('SQL Server Connection Pool Error:', err);
@@ -53,7 +106,7 @@ export async function getConnectionPool(): Promise<sql.ConnectionPool> {
     });
 
     await pool.connect();
-    console.log('✅ Connected to SQL Server:', sqlConfig.server);
+    console.log('✅ Connected to SQL Server:', activeConfig.server);
     return pool;
   } catch (error) {
     pool = null;
