@@ -146,7 +146,7 @@ BEGIN
         CONSTRAINT UQ_AdminUsers_Email UNIQUE (Email),
         CONSTRAINT FK_AdminUsers_AuthUsers FOREIGN KEY (AuthUserId)
             REFERENCES dbo.AuthUsers(Id) ON DELETE SET NULL,
-        CONSTRAINT CK_AdminUsers_Role CHECK (RoleName IN ('admin', 'manager', 'user')),
+        CONSTRAINT CK_AdminUsers_Role CHECK (RoleName IN ('admin', 'manager', 'user', 'pending')),
         CONSTRAINT CK_AdminUsers_Status CHECK (Status IN ('active', 'inactive'))
     );
 

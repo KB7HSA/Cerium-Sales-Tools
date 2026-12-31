@@ -1,5 +1,5 @@
 # ---- Build stage ----
-FROM node:20-alpine AS build
+FROM node@sha256:8f47899606d000b0704e992f927fe7335adcd0d6c98851600072fb6e14a13e60 AS build
 
 WORKDIR /app
 
@@ -12,7 +12,7 @@ COPY src/ ./src/
 RUN npm run build
 
 # ---- Production stage ----
-FROM node:20-alpine
+FROM node@sha256:8f47899606d000b0704e992f927fe7335adcd0d6c98851600072fb6e14a13e60
 
 WORKDIR /app
 

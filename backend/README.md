@@ -15,19 +15,63 @@ npm install
 
 ### 2. Configure Environment Variables
 
-The `.env` file is already configured with your SQL Server credentials:
+Copy `.env.example` to `.env` and configure your SQL Server credentials:
 
 ```env
 DB_HOST=ceriumdemo.database.windows.net
 DB_PORT=1433
 DB_USER=ceriumsqladmin
-DB_PASSWORD=q7$fbVEXk3SJghD
+DB_PASSWORD=<your-password>
 DB_NAME=free-sql-db-6589364
 SERVER_PORT=3000
 CORS_ORIGIN=http://localhost:4200
 ```
 
-**Security Note**: Keep `.env` secure. Add to `.gitignore` before committing.
+**Security Note**: Keep `.env` secure and never commit real credentials.
+
+### Optional: Test Azure Key Vault
+
+The application continues to use its existing environment configuration. This
+standalone test only reads a dedicated, non-sensitive test secret from
+`https://sales-kv.vault.azure.net/`; it does not display the value, write files,
+or change the application's configuration. Do not use a production credential
+as the test secret.
+
+1. In Azure, create a test secret with a nonempty, non-sensitive value. Grant
+   the testing identity permission to read that secret (for Azure RBAC, the
+   **Key Vault Secrets User** role, scoped as narrowly as practical). Ensure
+   the vault's networking permits access from the testing environment.
+2. From `backend`, run `npm install` and `npm run build`.
+3. For a local test, install Azure CLI and sign in to the correct tenant with
+   `az login --tenant <tenant-id>`. In PowerShell, run:
+
+   ```powershell
+   $env:KEY_VAULT_TEST_AUTH = 'azure-cli'
+   npm run keyvault:test -- <test-secret-name>
+   ```
+
+4. To test the deployed backend identity, rebuild and redeploy the backend
+   image, enable a system-assigned managed identity on the Azure host, grant it
+   secret-read access, and run from the Compose project directory:
+
+   ```bash
+   docker compose exec backend npm run keyvault:test -- <test-secret-name>
+   ```
+
+   This defaults to managed identity. Container networking must permit access
+   to Azure's managed identity endpoint. If using a user-assigned identity,
+   provide `AZURE_CLIENT_ID` in the container environment.
+
+A successful test confirms only that the selected identity can read that
+secret from the test environment. It does not migrate or rotate credentials,
+test database access, or cause the application to use Key Vault. Authentication,
+authorization, networking, or missing/disabled-secret failures cause a
+nonzero exit code.
+
+If a corporate proxy causes an `unable to get local issuer certificate` error,
+obtain its trusted CA certificate from your administrator and configure Node's
+`NODE_EXTRA_CA_CERTS` with the path to the PEM certificate before running the
+test. Do not disable TLS certificate verification.
 
 ### 3. Build TypeScript
 

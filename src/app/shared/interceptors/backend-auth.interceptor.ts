@@ -43,17 +43,31 @@ export class BackendAuthInterceptor implements HttpInterceptor {
       return next.handle(req);
     }
 
-    // Acquire a fresh token silently. This uses MSAL's token cache and only
-    // makes a network call if the cached token is expired. Returns an ID token
-    // that is guaranteed to be valid.
-    return from(
-      this.msalService.instance.acquireTokenSilent({
-        scopes: ['openid', 'profile', 'email'],
-        account: account
-      })
-    ).pipe(
+    // Acquire a token silently from MSAL's cache. The cache is judged by the access
+    // token's lifetime, so the ID token it returns can already be expired.
+    const request = {
+      scopes: ['openid', 'profile', 'email'],
+      account: account
+    };
+    const acquire = async () => {
+      const result = await this.msalService.instance.acquireTokenSilent(request);
+      const expires = (result.idTokenClaims as { exp?: number }).exp ?? 0;
+      return expires * 1000 > Date.now() + 60_000
+        ? result
+        : this.msalService.instance.acquireTokenSilent({ ...request, forceRefresh: true });
+    };
+
+    return from(acquire()).pipe(
+      // Must precede switchMap so backend HTTP errors are not retried without a token.
+      catchError((error) => {
+        // Silent token acquisition failed (e.g., refresh token expired,
+        // user session ended). Send request without token — backend will
+        // return 401 which the app can handle by redirecting to login.
+        console.warn('BackendAuthInterceptor: silent token refresh failed, sending unauthenticated request', error?.errorCode || error?.message);
+        return of(null);
+      }),
       switchMap((result) => {
-        const token = result.idToken;
+        const token = result?.idToken;
         if (!token) {
           return next.handle(req);
         }
@@ -63,13 +77,6 @@ export class BackendAuthInterceptor implements HttpInterceptor {
           }
         });
         return next.handle(authReq);
-      }),
-      catchError((error) => {
-        // Silent token acquisition failed (e.g., refresh token expired,
-        // user session ended). Send request without token — backend will
-        // return 401 which the app can handle by redirecting to login.
-        console.warn('BackendAuthInterceptor: silent token refresh failed, sending unauthenticated request', error?.errorCode || error?.message);
-        return next.handle(req);
       })
     );
   }

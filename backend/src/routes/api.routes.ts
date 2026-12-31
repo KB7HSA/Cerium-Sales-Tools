@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { sendSuccess, sendError } from '../middleware/error.middleware';
-import { authMiddleware, AuthenticatedRequest, requireRole, optionalAuthMiddleware } from '../middleware/auth.middleware';
+import { authMiddleware, AuthenticatedRequest, requireRole } from '../middleware/auth.middleware';
 import {
   validateBody,
   createCustomerSchema, updateCustomerSchema,
@@ -46,9 +46,7 @@ router.get('/health', (req: Request, res: Response) => {
 });
 
 // Microsoft auth sync - requires a valid Azure AD token
-// Uses optionalAuthMiddleware so that the token is verified and user info extracted,
-// but we also accept the profile data to complete the sync.
-router.post('/auth/microsoft/sync', optionalAuthMiddleware, async (req: Request, res: Response) => {
+router.post('/auth/microsoft/sync', authMiddleware, async (req: Request, res: Response) => {
   try {
     const authReq = req as AuthenticatedRequest;
     const { profile } = req.body;
@@ -58,26 +56,11 @@ router.post('/auth/microsoft/sync', optionalAuthMiddleware, async (req: Request,
       return;
     }
 
-    // Security: if a valid token was provided, ensure the profile email matches the token
-    if (authReq.user && authReq.user.email) {
-      const tokenEmail = authReq.user.email.toLowerCase();
-      const profileEmail = (profile.mail || profile.userPrincipalName || '').toLowerCase();
-      if (tokenEmail !== profileEmail) {
-        sendError(res, 'Profile email does not match authenticated token', 403);
-        return;
-      }
-    }
-    // If no valid token is present, restrict to only allowing sync for existing users
-    // (new user creation is only allowed with a valid token)
-    if (!authReq.user) {
-      const existingEmail = (profile.mail || profile.userPrincipalName || '').toLowerCase();
-      if (existingEmail) {
-        const existing = await userService.getUserByEmail(existingEmail);
-        if (!existing) {
-          sendError(res, 'Authentication token required for new user registration', 401);
-          return;
-        }
-      }
+    const tokenEmail = authReq.user?.email?.toLowerCase();
+    const profileEmail = (profile.mail || profile.userPrincipalName || '').toLowerCase();
+    if (!tokenEmail || tokenEmail !== profileEmail) {
+      sendError(res, 'Profile email does not match authenticated token', 403);
+      return;
     }
 
     const result = await userService.syncMicrosoftUser(profile);
@@ -3172,7 +3155,7 @@ router.post('/menu-config/migrate', requireRole('admin'), async (req: Request, r
       // Seed data
       await executeQuery(`
         INSERT INTO dbo.MenuConfiguration (MenuItemKey, DisplayName, ParentKey, IsVisible, IsProtected, SortOrder) VALUES
-        ('dashboard', 'Dashboard', NULL, 1, 0, 1),
+        ('dashboard', 'Sales Dashboard', NULL, 1, 0, 1),
         ('dashboard-tech-sales', 'Tech Sales', 'dashboard', 1, 0, 1),
         ('dashboard-analytics', 'Analytics', 'dashboard', 1, 0, 2),
         ('dashboard-marketing', 'Marketing', 'dashboard', 1, 0, 3),
@@ -3181,7 +3164,7 @@ router.post('/menu-config/migrate', requireRole('admin'), async (req: Request, r
         ('dashboard-saas', 'SaaS', 'dashboard', 1, 0, 6),
         ('dashboard-logistics', 'Logistics', 'dashboard', 1, 0, 7),
         ('msp-services', 'MSP Services', NULL, 1, 0, 2),
-        ('msp-services-dashboard', 'Dashboard', 'msp-services', 1, 0, 1),
+        ('msp-services-dashboard', 'MSP Dashboard', NULL, 1, 0, 2),
         ('msp-services-overview', 'Services Overview', 'msp-services', 1, 0, 2),
         ('labor-budget', 'Labor Budget', NULL, 1, 0, 3),
         ('labor-budget-calculator', 'Calculator', 'labor-budget', 1, 0, 1),

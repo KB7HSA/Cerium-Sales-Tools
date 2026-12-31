@@ -280,7 +280,7 @@ export const routes: Routes = [
       {
         path:'msp-dashboard',
         component:MspDashboardComponent,
-        title:'MSP Services Dashboard | Cerium Sales Tools'
+        title:'MSP Dashboard | Cerium Sales Tools'
       },
       {
         path:'msp-services',
@@ -494,6 +494,11 @@ export const routes: Routes = [
         component:ConnectionSettingsComponent,
         canActivate: [superAdminGuard],
         title:'Connection Settings | Cerium Sales Tools'
+      },
+      {
+        path:'lca',
+        loadChildren: () => import('./pages/lca/lca.routes').then(m => m.LCA_ROUTES),
+        canActivate: [superAdminGuard],
       },
       {
         path:'blank',

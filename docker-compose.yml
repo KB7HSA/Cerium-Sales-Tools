@@ -1,4 +1,4 @@
-# Cerium Sales Tools — production stack (Ubuntu 24.04 + Docker)
+# Cerium Sales Tools — production stack (Ubuntu 24.04 or RHEL 10 + Docker)
 # Run: ./deploy/deploy.sh
 
 services:
@@ -14,8 +14,8 @@ services:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
     volumes:
-      - ${NGINX_CONF:-./nginx.conf}:/etc/nginx/conf.d/default.conf:ro
-      - ./deploy/ssl:/etc/nginx/ssl:ro
+      - ${NGINX_CONF:-./nginx.conf}:/etc/nginx/conf.d/default.conf:ro,z
+      - ./deploy/ssl:/etc/nginx/ssl:ro,z
     depends_on:
       backend:
         condition: service_started
@@ -37,8 +37,8 @@ services:
       - DB_USER=sa
       - DB_PASSWORD=${SA_PASSWORD}
       - DB_NAME=${DB_NAME:-CeriumSalesTools}
-      - DB_ENCRYPT=false
-      - DB_TRUST_CERT=true
+      - DB_ENCRYPT=true
+      - DB_TRUST_CERT=false
       - AZURE_AD_TENANT_ID=${AZURE_AD_TENANT_ID}
       - AZURE_AD_CLIENT_ID=${AZURE_AD_CLIENT_ID}
     volumes:
@@ -49,15 +49,15 @@ services:
     restart: unless-stopped
 
   sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: mcr.microsoft.com/mssql/server@sha256:e07b9699a2b749969f19d86563ceeea22bd3a69f7f1db85a8d1ac4bdaf0c6f56
     environment:
       - ACCEPT_EULA=Y
       - MSSQL_SA_PASSWORD=${SA_PASSWORD}
       - MSSQL_PID=Developer
     volumes:
       - sqldata:/var/opt/mssql
-      - ./db:/db:ro
-      - ./deploy/sqlserver-healthcheck.sh:/healthcheck.sh:ro
+      - ./db:/db:ro,z
+      - ./deploy/sqlserver-healthcheck.sh:/healthcheck.sh:ro,z
     healthcheck:
       test: ["CMD", "/bin/bash", "/healthcheck.sh"]
       interval: 10s

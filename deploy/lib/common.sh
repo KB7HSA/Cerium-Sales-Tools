@@ -13,7 +13,7 @@ warn() { printf '[%s] WARN: %s\n' "$(date +'%H:%M:%S')" "$*" >&2; }
 die()  { printf '[%s] ERROR: %s\n' "$(date +'%H:%M:%S')" "$*" >&2; exit 1; }
 
 require_linux() {
-  [[ "$(uname -s)" == "Linux" ]] || die "These scripts are intended for Linux (Ubuntu 24.04)."
+  [[ "$(uname -s)" == "Linux" ]] || die "These scripts are intended for Linux (Ubuntu 24.04 or RHEL 10)."
 }
 
 require_docker() {

@@ -44,6 +44,7 @@ export class SigninFormComponent implements OnInit {
   signInWithMicrosoft(): void {
     this.loginError = null;
     this.isLoggingIn = true;
+    this.authService.disableDevelopmentBypass();
     this.microsoftAuthService.loginRedirect();
   }
 

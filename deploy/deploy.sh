@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Main deployment script for Ubuntu 24.04.
+# Main Docker Compose deployment script for Ubuntu 24.04 and RHEL 10.
 
 set -euo pipefail
 
@@ -14,7 +14,7 @@ STOP_ONLY=false
 
 usage() {
   cat <<'EOF'
-Cerium Sales Tools — Ubuntu 24.04 deployment
+Cerium Sales Tools — Ubuntu 24.04 / RHEL 10 Docker Compose deployment
 
 Usage: ./deploy/deploy.sh [options]
 
@@ -25,7 +25,7 @@ Options:
   --stop             Stop and remove containers (keeps SQL data volume)
   -h, --help         Show this help
 
-Quick start on a fresh Ubuntu 24.04 server:
+Quick start on a fresh Ubuntu 24.04 or RHEL 10 server:
   git clone <repo-url> cerium-sales && cd cerium-sales
   sudo ./deploy/install-docker.sh
   ./deploy/setup-env.sh

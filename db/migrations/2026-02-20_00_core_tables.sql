@@ -98,7 +98,7 @@ BEGIN
         UpdatedAt DATETIME2(7) NOT NULL DEFAULT GETUTCDATE(),
         CONSTRAINT PK_AdminUsers PRIMARY KEY CLUSTERED (Id),
         CONSTRAINT UQ_AdminUsers_Email UNIQUE (Email),
-        CONSTRAINT CK_AdminUsers_Role CHECK (RoleName IN ('admin', 'manager', 'user')),
+        CONSTRAINT CK_AdminUsers_Role CHECK (RoleName IN ('admin', 'manager', 'user', 'pending')),
         CONSTRAINT CK_AdminUsers_Status CHECK (Status IN ('active', 'inactive'))
     );
 

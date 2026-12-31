@@ -53,8 +53,8 @@ export class SOWDocumentGeneratorService {
     }
 
     try {
-      const response = await fetch(templateUrl);
-      if (!response.ok) {
+      const buffer = await this.fetchDocx(templateUrl);
+      if (!buffer) {
         // Fall back to default template if specific template not found
         if (templateFileName && templateFileName !== 'Cerium_SOW_Master_v1.docx') {
           console.warn(`[SOWDocumentGeneratorService] Template "${filename}" not found, using default template`);
@@ -64,7 +64,6 @@ export class SOWDocumentGeneratorService {
         console.warn(`[SOWDocumentGeneratorService] SOW template not found, falling back to Assessment template`);
         return this.loadFallbackTemplate();
       }
-      const buffer = await response.arrayBuffer();
       this.templateCache.set(filename, buffer);
       return buffer;
     } catch (error) {
@@ -74,15 +73,28 @@ export class SOWDocumentGeneratorService {
   }
 
   /**
+   * Fetch a .docx file, returning null if it is missing. The dev server and SPA hosting
+   * answer missing files with index.html and status 200, so the zip signature is checked.
+   */
+  private async fetchDocx(url: string): Promise<ArrayBuffer | null> {
+    const response = await fetch(url);
+    if (!response.ok) {
+      return null;
+    }
+    const buffer = await response.arrayBuffer();
+    const [first, second] = new Uint8Array(buffer);
+    return first === 0x50 && second === 0x4b ? buffer : null;
+  }
+
+  /**
    * Try to load Assessment template as fallback
    */
   private async loadFallbackTemplate(): Promise<ArrayBuffer> {
     try {
-      const response = await fetch('/templates/Assessment-Template.docx');
-      if (!response.ok) {
+      const buffer = await this.fetchDocx('/templates/Assessment-Template.docx');
+      if (!buffer) {
         throw new Error('No template file available');
       }
-      const buffer = await response.arrayBuffer();
       this.templateCache.set('Assessment-Template.docx', buffer);
       return buffer;
     } catch (error) {

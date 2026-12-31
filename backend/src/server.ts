@@ -9,6 +9,7 @@ import { serverConfig } from './config/server';
 import { getConnectionPool, closeConnectionPool } from './config/database';
 import { ConnectionSettingsService } from './services/connection-settings.service';
 import apiRoutes from './routes/api.routes';
+import lcaRoutes from './routes/lca.routes';
 import { errorHandler, notFoundHandler, requestLogger } from './middleware/error.middleware';
 import { authMiddleware } from './middleware/auth.middleware';
 
@@ -47,6 +48,7 @@ const aiLimiter = rateLimit({
   message: { success: false, message: 'AI generation rate limit exceeded. Please wait before trying again.' },
 });
 app.use('/api/ai/', aiLimiter);
+app.use('/api/lca/playbooks/ai-parse', aiLimiter);
 
 // Strict rate limiter for auth endpoints — 20 requests per minute per IP
 const authLimiter = rateLimit({
@@ -84,6 +86,7 @@ async function initializeDatabase() {
 /**
  * Routes
  */
+app.use('/api/lca', lcaRoutes);
 // All API routes - auth middleware is applied inside api.routes.ts per-route
 app.use('/api', apiRoutes);
 

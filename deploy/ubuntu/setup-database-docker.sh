@@ -31,7 +31,7 @@ if ! command -v sqlcmd >/dev/null 2>&1; then
 fi
 
 echo "==> Pulling SQL Server 2022 image"
-docker pull mcr.microsoft.com/mssql/server:2022-latest
+docker pull mcr.microsoft.com/mssql/server@sha256:e07b9699a2b749969f19d86563ceeea22bd3a69f7f1db85a8d1ac4bdaf0c6f56
 
 if docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER_NAME"; then
   echo "==> Container $CONTAINER_NAME already exists — starting if stopped"
@@ -45,7 +45,7 @@ else
     -e "MSSQL_SA_PASSWORD=${SA_PASSWORD}" \
     -p "${HOST_PORT}:1433" \
     -v cerium-mssql-data:/var/opt/mssql \
-    mcr.microsoft.com/mssql/server:2022-latest
+    mcr.microsoft.com/mssql/server@sha256:e07b9699a2b749969f19d86563ceeea22bd3a69f7f1db85a8d1ac4bdaf0c6f56
 fi
 
 echo "==> Waiting for SQL Server to accept connections"

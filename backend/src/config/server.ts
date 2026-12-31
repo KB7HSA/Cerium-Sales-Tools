@@ -19,7 +19,8 @@ export const serverConfig = {
  *   AZURE_OPENAI_API_VERSION - API version (default: 2025-01-01-preview)
  */
 export const azureOpenAIConfig = {
-  endpoint: (process.env.AZURE_OPENAI_ENDPOINT || '').trim(),
+  // Azure AI Foundry shows the endpoint with "/openai/v1"; requests are built from the resource address.
+  endpoint: (process.env.AZURE_OPENAI_ENDPOINT || '').trim().replace(/(\/openai(\/v1)?)?\/*$/i, ''),
   apiKey: (process.env.AZURE_OPENAI_API_KEY || '').trim(),
   deploymentName: (process.env.AZURE_OPENAI_DEPLOYMENT || 'gpt-4.1').trim(),
   apiVersion: (process.env.AZURE_OPENAI_API_VERSION || '2025-01-01-preview').trim(),

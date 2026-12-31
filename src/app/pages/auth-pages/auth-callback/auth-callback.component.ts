@@ -46,7 +46,8 @@ export class AuthCallbackComponent implements OnInit {
     // Sole subscriber — must run here (not APP_INITIALIZER) so the redirect
     // hash is still in the URL when MSAL processes it.
     this.msalService
-      .handleRedirectObservable()
+      // MSAL v5 defaults this to true, which would leave for /signin without processing the response.
+      .handleRedirectObservable({ navigateToLoginRequestUrl: false })
       .pipe(
         switchMap((result) => {
           if (result?.account) {

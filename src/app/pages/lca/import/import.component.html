@@ -1,0 +1,85 @@
+<div class="space-y-6">
+  <div>
+    <h1 [class]="ui.title">Data Import</h1>
+    <p [class]="ui.muted">Refresh the report data, or move the records over from SharePoint. Each import replaces what is there.</p>
+  </div>
+
+  @if (error()) {
+    <p [class]="ui.error" role="alert">{{ error() }}</p>
+  }
+  @if (message()) {
+    <p class="rounded-lg bg-green-50 p-4 text-sm text-green-800 dark:bg-green-900/20 dark:text-green-300" role="status">{{ message() }}</p>
+  }
+
+  <section [class]="ui.card + ' p-4'">
+    <h2 [class]="ui.heading">Report data</h2>
+    <p [class]="ui.muted">
+      Upload a CSV or Excel file whose first row has the column names. Download the current file to see the layout.
+      The Deal Activity report is uploaded on the <a routerLink="/lca/activities" [class]="ui.link">Activities</a> page.
+    </p>
+    <ul class="mt-3 divide-y divide-gray-100 dark:divide-gray-800">
+      @for (d of datasets; track d.name) {
+        <li class="py-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="text-sm font-medium text-gray-800 dark:text-white/90">{{ d.spec.label }}</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400">
+                @if (lastImport().get(d.name); as last) {
+                  {{ num.format(last.rowCount) }} rows from {{ last.fileName }}, imported {{ last.importedAt | date: 'medium' }} by {{ last.importedBy }}
+                } @else {
+                  Not imported yet
+                }
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" [class]="ui.button" [disabled]="busy()" (click)="exportDataset(d.name)">Download current</button>
+              <label [class]="ui.button + ' cursor-pointer focus-within:ring-2 focus-within:ring-brand-500'">
+                Choose file
+                <input type="file" accept=".csv,.xlsx,.xls" class="sr-only" [disabled]="busy()" [attr.aria-label]="'Choose file for ' + d.spec.label" (change)="chooseDataset(d.name, $event)" />
+              </label>
+            </div>
+          </div>
+          @if (pending()[d.name]; as file) {
+            <div class="mt-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+              <p class="text-sm text-gray-700 dark:text-gray-300">{{ file.fileName }}: {{ num.format(file.rows.length) }} rows ready.</p>
+              @for (note of file.notes; track note) {
+                <p class="text-xs text-amber-700 dark:text-amber-400">{{ note }}</p>
+              }
+              <div class="mt-2 flex gap-2">
+                <button type="button" [class]="ui.primary" [disabled]="busy()" (click)="saveDataset(d.name)">Replace {{ d.spec.label.toLowerCase() }}</button>
+                <button type="button" [class]="ui.button" [disabled]="busy()" (click)="cancelDataset(d.name)">Cancel</button>
+              </div>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section [class]="ui.card + ' p-4'">
+    <h2 [class]="ui.heading">SharePoint lists</h2>
+    <ol class="mt-1 list-decimal pl-5 text-sm text-gray-500 dark:text-gray-400">
+      <li>Open each list in SharePoint and add the <strong>ID</strong> column, and every column you use, to the view.</li>
+      <li>Choose <strong>Export &gt; Export to CSV</strong>.</li>
+      <li>Choose all six files below, then import them together.</li>
+    </ol>
+    <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      @for (l of lists; track l.name) {
+        <div>
+          <label [class]="ui.label" [for]="'list-' + l.name">{{ l.label }}</label>
+          <input [id]="'list-' + l.name" type="file" accept=".csv,.xlsx,.xls" [class]="ui.input" [disabled]="busy()" (change)="chooseList(l.name, $event)" />
+          @if (listFiles()[l.name]; as file) {
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ file.fileName }}: {{ num.format(file.rows.length) }} rows</p>
+          }
+        </div>
+      }
+    </div>
+    <label class="mt-4 flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
+      <input type="checkbox" class="mt-1" [checked]="confirmReplace()" [disabled]="!allListsChosen()" (change)="confirmReplace.set($any($event.target).checked)" />
+      Replace all programs, stages, opportunities, playbooks, steps and progress, including anything entered in this app.
+    </label>
+    <button type="button" class="mt-3" [class]="ui.primary" [disabled]="busy() || !allListsChosen() || !confirmReplace()" (click)="importLists()">
+      {{ busy() ? 'Working…' : 'Import SharePoint lists' }}
+    </button>
+  </section>
+</div>

@@ -95,7 +95,7 @@ cd backend && npx ts-node test-db-connection.ts
 | `npm run backend:build` | Compile backend TypeScript |
 | `npm run backend:start` | Run compiled backend |
 
-## VM deployment (Ubuntu 24.04)
+## VM deployment
 
 See [deploy/ubuntu/README.md](deploy/ubuntu/README.md) for full production deployment with nginx, systemd, and optional Docker SQL Server.
 
@@ -104,6 +104,9 @@ Quick path on a fresh Ubuntu 24.04 VM:
 ```bash
 sudo bash deploy/ubuntu/install.sh
 ```
+
+For RHEL 10 Docker Compose and host-native deployment instructions, see
+[deploy/rhel/README.md](deploy/rhel/README.md).
 
 ## Common issues
 
